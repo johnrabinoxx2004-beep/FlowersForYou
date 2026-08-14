@@ -1,0 +1,283 @@
+!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flowers For You ❤️</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,sans-serif;
+  .heart{
+    position:fixed;
+    bottom:-30px;
+    font-size:24px;
+    animation:rise 6s linear infinite;
+    pointer-events:none;
+}
+
+@keyframes rise{
+    0%{
+        transform:translateY(0) scale(0.5);
+        opacity:0;
+    }
+    20%{
+        opacity:1;
+    }
+    100%{
+        transform:translateY(-110vh) scale(1.3);
+        opacity:0;
+    }
+}
+
+#flowers{
+    font-size:65px;
+    margin-top:20px;
+    animation:float 1s infinite alternate;
+}
+
+@keyframes float{
+    from{transform:translateY(0);}
+    to{transform:translateY(-15px);}
+}
+}
+
+body{
+    background:#ffc0cb;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    overflow:hidden;
+}
+
+.container{
+    text-align:center;
+}
+
+img{
+    width:220px;
+    border-radius:15px;
+}
+
+h2{
+    margin:15px 0;
+    font-size:32px;
+}
+
+.buttons{
+    position:relative;
+    width:300px;
+    height:120px;
+    margin:auto;
+}
+
+button{
+    width:90px;
+    height:45px;
+    font-size:18px;
+    border:none;
+    border-radius:8px;
+    color:white;
+    cursor:pointer;
+}
+
+#yesBtn{
+    background:#00b300;
+    position:absolute;
+    left:70px;
+    top:20px;
+}
+
+#noBtn{
+    background:#ff3333;
+    position:absolute;
+    left:170px;
+    top:20px;
+    transition:.15s;
+}
+
+#surprise{
+    display:none;
+    text-align:center;
+}
+
+#surprise h1{
+    color:#d6006c;
+    font-size:45px;
+}
+
+#flowers{
+    font-size:70px;
+    margin-top:20px;
+    animation:float 1s infinite alternate;
+}
+
+@keyframes float{
+    from{
+        transform:translateY(0px);
+    }
+    to{
+        transform:translateY(-20px);
+    }
+}
+</style>
+
+</head>
+<body>
+
+<div class="container" id="content">
+
+<img src="Babi.png" alt="For My Baby">
+
+<h2>Flowers For You?</h2>
+
+<div class="buttons">
+<button id="yesBtn">Yes</button>
+<button id="noBtn">No</button>
+</div>
+
+</div>
+
+<div id="surprise">
+<h1>🌸 Flowers For You! 🌸</h1>
+<div id="flowers">
+💐🌹🌸🌷🌺🌼🌻
+</div>
+
+<h2 style="margin-top:20px;">
+I hope this makes you smile ❤️
+</h2>
+</div>
+
+<script>
+
+const yesBtn=document.getElementById("yesBtn");
+const noBtn=document.getElementById("noBtn");
+
+noBtn.addEventListener("mouseover",moveButton);
+noBtn.addEventListener("click",moveButton);
+
+function moveButton(){
+
+const maxX=220;
+const maxY=70;
+
+const x=Math.random()*maxX;
+const y=Math.random()*maxY;
+
+noBtn.style.left=x+"px";
+noBtn.style.top=y+"px";
+
+}
+
+yesBtn.onclick=function(){
+
+document.getElementById("content").style.display="none";
+document.getElementById("surprise").style.display="block";
+
+}
+
+</script>
+
+</body>
+</html>
+    top:20px;
+}
+
+#noBtn{
+    background:#ff3333;
+    position:absolute;
+    left:170px;
+    top:20px;
+    transition:.15s;
+}
+
+#surprise{
+    display:none;
+    text-align:center;
+}
+
+#surprise h1{
+    color:#d6006c;
+    font-size:45px;
+}
+
+#flowers{
+    font-size:70px;
+    margin-top:20px;
+    animation:float 1s infinite alternate;
+}
+
+@keyframes float{
+    from{
+        transform:translateY(0px);
+    }
+    to{
+        transform:translateY(-20px);
+    }
+}
+</style>
+
+</head>
+<body>
+
+<div class="container" id="content">
+
+<img src="Babi.png" alt="For My Baby">
+
+<h2>Flowers For You?</h2>
+
+<div class="buttons">
+<button id="yesBtn">Yes</button>
+<button id="noBtn">No</button>
+</div>
+
+</div>
+
+<div id="surprise">
+<h1>🌸 Flowers For You! 🌸</h1>
+<div id="flowers">
+💐🌹🌸🌷🌺🌼🌻
+</div>
+
+<h2 style="margin-top:20px;">
+I hope this makes you smile ❤️
+</h2>
+</div>
+
+<script>
+
+const yesBtn=document.getElementById("yesBtn");
+const noBtn=document.getElementById("noBtn");
+
+noBtn.addEventListener("mouseover",moveButton);
+noBtn.addEventListener("click",moveButton);
+
+function moveButton(){
+
+const maxX=220;
+const maxY=70;
+
+const x=Math.random()*maxX;
+const y=Math.random()*maxY;
+
+noBtn.style.left=x+"px";
+noBtn.style.top=y+"px";
+
+}
+
+yesBtn.onclick=function(){
+
+document.getElementById("content").style.display="none";
+document.getElementById("surprise").style.display="block";
+
+}
+
+</script>
+
+</body>
+</html>
