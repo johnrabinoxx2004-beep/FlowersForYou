@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Flowers For You ❤️</title>
+
+  <style>
+    /* reset + base font */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      background: #ffc0cb;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .container {
+      text-align: center;
+      z-index: 2;
+    }
+
+    img {
+      width: 220px;
+      max-width: 90vw;
+      border-radius: 15px;
+      display: block;
+      margin: 0 auto;
+    }
+
+    h2 {
+      margin: 15px 0;
+      font-size: 32px;
+    }
+
+    .buttons {
+      position: relative;
+      width: 300px;
+      height: 120px;
+      margin: 18px auto 0;
+    }
+
+    button {
+      width: 90px;
+      height: 45px;
+      font-size: 18px;
+      border: none;
+      border-radius: 8px;
+      color: white;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 120ms ease, left 120ms ease, top 120ms ease;
+      position: absolute;
+    }
+
+    #yesBtn {
+      background: #00b300;
+      left: 70px;
+      top: 20px;
+    }
+
+    #noBtn {
+      background: #ff3333;
+      left: 170px;
+      top: 20px;
+    }
+
+    #surprise {
+      display: none;
+      text-align: center;
+      z-index: 2;
+    }
+
+    #surprise h1 {
+      color: #d6006c;
+      font-size: 45px;
+    }
+
+    #flowers {
+      font-size: 70px;
+      margin-top: 20px;
+      animation: float 1s infinite alternate;
+    }
+
+    @keyframes float {
+      from {
+        transform: translateY(0px);
+      }
+      to {
+        transform: translateY(-20px);
+      }
+    }
+
+    /* Floating heart base rule (created elements get inline animation duration) */
+    .heart {
+      position: fixed;
+      bottom: -40px;
+      font-size: 24px;
+      pointer-events: none;
+      animation-name: rise;
+      animation-timing-function: linear;
+      animation-iteration-count: 1;
+      transform-origin: center;
+      z-index: 1;
+      opacity: 0;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15));
+    }
+
+    @keyframes rise {
+      0% {
+        transform: translateY(0) scale(0.6) rotate(0deg);
+        opacity: 0;
+      }
+      10% {
+        opacity: 1;
+      }
+      70% {
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(-110vh) scale(1.4) rotate(360deg);
+        opacity: 0;
+      }
+    }
+
+    /* Confetti canvas sits on top of hearts but under content */
+    #confettiCanvas {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* small-screen tweaks */
+    @media (max-width: 360px) {
+      .buttons {
+        width: 240px;
+        height: 110px;
+      }
+      #flowers { font-size: 48px; }
+      h2 { font-size: 22px; }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+  <div class="container" id="content">
+    <!-- Replace Babi.png with a valid path or URL -->
+    <img src="Babi.png" alt="Bouquet image" />
+    <h2>Flowers For You?</h2>
+
+    <div class="buttons" aria-hidden="false">
+      <button id="yesBtn" aria-label="Yes, show flowers" type="button">Yes</button>
+      <button id="noBtn" aria-label="No, I don't want flowers" type="button">No</button>
+    </div>
+  </div>
+
+  <div id="surprise" role="region" aria-live="polite" tabindex="-1">
+    <h1>🌸 Flowers For You! 🌸</h1>
+    <div id="flowers">💐🌹🌸🌷🌺🌼🌻</div>
+    <h2 style="margin-top:20px;">I hope this makes you smile ❤️</h2>
+  </div>
+
+  <script>
+    // --- Elements & state ---
+    const yesBtn = document.getElementById("yesBtn");
+    const noBtn = document.getElementById("noBtn");
+    const buttons = document.querySelector(".buttons");
+    const content = document.getElementById("content");
+    const surprise = document.getElementById("surprise");
+    const confettiCanvas = document.getElementById("confettiCanvas");
+
+    // Evasion difficulty state (increases each time user tries)
+    let difficulty = 0;        // 0..maxDifficulty
+    const maxDifficulty = 8;
+
+    // Track last mouse position relative to viewport (for smarter avoidance)
+    const mouse = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    window.addEventListener("mousemove", (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    });
+
+    // --- Audio: Web Audio API synthesis (no external files) ---
+    let audioCtx = null;
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      return audioCtx;
+    }
+
+    // Unlock audio on first user gesture
+    function resumeAudioContext() {
+      const ctx = ensureAudioContext();
+      if (ctx.state === 'suspended') {
+        ctx.resume();
+      }
+    }
+    document.addEventListener('pointerdown', resumeAudioContext, { once: true });
+    document.addEventListener('touchstart', resumeAudioContext, { once: true });
+
+    // Short "boop" for No button (quick pitch + decay)
+    function playBoop() {
+      const ctx = ensureAudioContext();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(720 + Math.random() * 140, now);
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+
+    // Subtle whoosh (used occasionally when No button jitters)
+    function playWhoosh() {
+      const ctx = ensureAudioContext();
+      const now = ctx.currentTime;
+      const bufferSize = 0.2 * ctx.sampleRate;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-3 * i / bufferSize);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now);
+    }
+
+    // Pleasant chime melody for Yes: sequence of short tones
+    function playChime() {
+      const ctx = ensureAudioContext();
+      const now = ctx.currentTime;
+      const notes = [880, 1046.5, 1318.5]; // A5, C6, E6 (major arpeggio)
+      const baseDur = 0.22;
+      notes.forEach((freq, i) => {
+        const t = now + i * (baseDur * 0.85);
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        const gain = ctx.createGain();
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.18, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + baseDur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + baseDur + 0.02);
+      });
+
+      // gentle sparkle overlay
+      setTimeout(() => {
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(1760, ctx.currentTime);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.06, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start();
+        o.stop(ctx.currentTime + 0.6);
+      }, 160);
+    }
+
+    // Tiny confetti "pop" sound
+    function playConfettiPop() {
+      const ctx = ensureAudioContext();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(420 + Math.random() * 200, now);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    }
+
+    // --- Heart floating animation generator ---
+    const heartChars = ["❤️", "💖", "💘", "💞", "💕"];
+    function spawnHeart() {
+      const el = document.createElement("div");
+      el.className = "heart";
+      el.innerText = heartChars[Math.floor(Math.random() * heartChars.length)];
+
+      // random left position and size
+      const leftPercent = Math.random() * 100;
+      el.style.left = leftPercent + "vw";
+
+      // randomized animation duration and slight horizontal drift using transform
+      const duration = 4000 + Math.random() * 5000; // 4s - 9s
+      el.style.animationDuration = duration + "ms";
+
+      // scale random
+      const scale = 0.6 + Math.random() * 0.9;
+      el.style.transform = `scale(${scale})`;
+
+      document.body.appendChild(el);
+
+      // remove when animation completes
+      el.addEventListener("animationend", () => {
+        el.remove();
+      });
+    }
+
+    // keep a gentle stream of hearts
+    setInterval(spawnHeart, 700); // spawn every 0.7s
+
+    // --- Progressive evasion for "No" button ---
+    function moveNoButton(avoidPoint) {
+      // container and button sizes
+      const containerRect = buttons.getBoundingClientRect();
+      const btnRect = noBtn.getBoundingClientRect();
+
+      const maxX = Math.max(0, containerRect.width - btnRect.width);
+      const maxY = Math.max(0, containerRect.height - btnRect.height);
+
+      // difficulty-based minimum distance to keep from pointer (bigger = harder)
+      const baseMin = 80; // easy baseline
+      const minDistance = baseMin + difficulty * 28; // increases with difficulty
+
+      // attempt to find a position >= minDistance from avoidPoint (client coords)
+      let attempts = 12;
+      let chosen = null;
+      while (attempts--) {
+        const x = Math.floor(Math.random() * (maxX + 1));
+        const y = Math.floor(Math.random() * (maxY + 1));
+        const candidateClientX = containerRect.left + x + btnRect.width / 2;
+        const candidateClientY = containerRect.top + y + btnRect.height / 2;
+        const dx = candidateClientX - (avoidPoint?.x ?? mouse.x);
+        const dy = candidateClientY - (avoidPoint?.y ?? mouse.y);
+        const dist = Math.hypot(dx, dy);
+        if (dist >= minDistance) {
+          chosen = { x, y };
+          break;
+        }
+      }
+
+      // fallback: try mirror/alternate positions to confuse user
+      if (!chosen) {
+        const altPositions = [
+          { x: 0, y: 0 },
+          { x: maxX, y: 0 },
+          { x: 0, y: maxY },
+          { x: maxX, y: maxY },
+          { x: Math.floor(maxX / 2), y: Math.floor(maxY / 2) },
+        ];
+        chosen = altPositions[Math.floor(Math.random() * altPositions.length)];
+      }
+
+      // Apply the chosen position
+      noBtn.style.left = chosen.x + "px";
+      noBtn.style.top = chosen.y + "px";
+
+      // Visual indication: shrink slightly as difficulty increases
+      const scale = Math.max(0.7, 1 - difficulty * 0.06);
+      noBtn.style.transform = `scale(${scale})`;
+
+      // Slightly speed up transition as difficulty increases
+      const transMs = Math.max(50, 200 - difficulty * 18);
+      noBtn.style.transition = `transform ${transMs}ms ease, left ${transMs}ms ease, top ${transMs}ms ease`;
+
+      // At higher difficulty, jitter (rapid small teleports)
+      if (difficulty >= 5) {
+        // perform a couple of quick micro-moves to disorient clicks
+        const jitterCount = 2 + Math.floor((difficulty - 4) / 2);
+        let j = 0;
+        const jitterTimer = setInterval(() => {
+          const jx = Math.floor(Math.random() * (maxX + 1));
+          const jy = Math.floor(Math.random() * (maxY + 1));
+          noBtn.style.left = jx + "px";
+          noBtn.style.top = jy + "px";
+          // play a tiny boop per jitter for fun (not too often)
+          if (Math.random() < 0.35) playBoop();
+          j++;
+          if (j >= jitterCount) clearInterval(jitterTimer);
+        }, 80);
+      }
+
+      // Very high difficulty: add periodic autonomous moves while hovering
+      if (difficulty >= 7 && !noBtn._autonomous) {
+        noBtn._autonomous = setInterval(() => {
+          const ax = Math.floor(Math.random() * (maxX + 1));
+          const ay = Math.floor(Math.random() * (maxY + 1));
+          noBtn.style.left = ax + "px";
+          noBtn.style.top = ay + "px";
+          // occasional whoosh for drama
+          if (Math.random() < 0.22) playWhoosh();
+        }, 700);
+      }
+    }
+
+    // Increase difficulty when user attempts to hover/click the "No" button
+    function onNoHover(e) {
+      difficulty = Math.min(maxDifficulty, difficulty + 1);
+      playBoop();
+      moveNoButton({ x: e.clientX, y: e.clientY });
+    }
+
+    function onNoClick(e) {
+      if (difficulty < 2) {
+        noBtn.style.transform = "scale(1.12)";
+        playBoop();
+        setTimeout(() => {
+          noBtn.style.transform = "";
+          moveNoButton({ x: e.clientX, y: e.clientY });
+        }, 220);
+      } else {
+        onNoHover(e);
+      }
+      e.preventDefault();
+      e.stopPropagation();
+    }
+
+    function cleanupAutonomous() {
+      if (noBtn._autonomous) {
+        clearInterval(noBtn._autonomous);
+        noBtn._autonomous = null;
+      }
+    }
+
+    // attach listeners
+    noBtn.addEventListener("mouseover", onNoHover);
+    noBtn.addEventListener("mousemove", (e) => {
+      if (Math.random() < 0.12) {
+        difficulty = Math.min(maxDifficulty, difficulty + 0.5);
+      }
+    });
+    noBtn.addEventListener("click", onNoClick);
+
+    noBtn.addEventListener("focus", (e) => {
+      difficulty = Math.min(maxDifficulty, difficulty + 1);
+      moveNoButton({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+      noBtn.blur();
+    });
+
+    // --- Yes button behavior: shows surprise + confetti + chime ---
+    yesBtn.addEventListener("click", () => {
+      cleanupAutonomous();
+      playChime();
+      // a sequence: tiny confetti pops then the main confetti burst
+      setTimeout(playConfettiPop, 120);
+      setTimeout(() => {
+        content.style.display = "none";
+        surprise.style.display = "block";
+        surprise.focus?.();
+        launchConfetti();
+        for (let i = 0; i < 18; i++) setTimeout(spawnHeart, i * 120);
+      }, 220);
+    });
+
+    yesBtn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        yesBtn.click();
+      }
+    });
+
+    // --- Simple confetti implementation using canvas ---
+    (function setupConfettiCanvas() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      window.addEventListener("resize", () => {
+        confettiCanvas.width = window.innerWidth;
+        confettiCanvas.height = window.innerHeight;
+      });
+    })();
+
+    function launchConfetti() {
+      const ctx = confettiCanvas.getContext("2d");
+      if (!ctx) return;
+
+      // particle list
+      const particles = [];
+      const colors = ["#ff4d6d", "#ffd166", "#5eead4", "#9b5cf6", "#ff7ab6", "#6ad1ff"];
+
+      // spawn N particles from center-top area
+      const count = 120;
+      for (let i = 0; i < count; i++) {
+        const angle = (-Math.PI / 2) + (Math.random() - 0.5) * 1.5; // mostly upwards
+        const speed = 3 + Math.random() * 7;
+        particles.push({
+          x: window.innerWidth / 2 + (Math.random() - 0.5) * 200,
+          y: window.innerHeight * 0.28 + (Math.random() - 0.5) * 80,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 6 + Math.random() * 9,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rotate: Math.random() * Math.PI,
+          vr: (Math.random() - 0.5) * 0.2,
+          life: 2000 + Math.random() * 1800,
+          born: performance.now() + Math.random() * 140,
+        });
+      }
+
+      // small rhythm of pops
+      for (let i = 0; i < 5; i++) {
+        setTimeout(playConfettiPop, 80 + i * 90);
+      }
+
+      let rafId = null;
+
+      function frame(now) {
+        ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        const gravity = 0.14;
+        for (let p of particles) {
+          const age = now - p.born;
+          if (age < 0) continue;
+          // simple physics
+          p.vy += gravity * (0.9 + Math.random() * 0.2);
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rotate += p.vr;
+
+          // draw rectangle as confetti piece (rotated)
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rotate);
+          ctx.fillStyle = p.color;
+          // fade out near end of life
+          const alpha = Math.max(0, 1 - age / p.life);
+          ctx.globalAlpha = alpha;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          ctx.restore();
+        }
+
+        // remove finished particles
+        const alive = particles.filter(p => now - p.born < p.life);
+        if (alive.length === 0) {
+          cancelAnimationFrame(rafId);
+          setTimeout(() => ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height), 120);
+          return;
+        }
+        rafId = requestAnimationFrame(frame);
+      }
+      rafId = requestAnimationFrame(frame);
+    }
+
+    // Initialize the No button position inside the buttons container
+    function centerNoButton() {
+      const containerRect = buttons.getBoundingClientRect();
+      const btnRect = noBtn.getBoundingClientRect();
+      const x = Math.min(Math.max(0, 170), Math.max(0, containerRect.width - btnRect.width));
+      const y = Math.min(Math.max(0, 20), Math.max(0, containerRect.height - btnRect.height));
+      noBtn.style.left = x + "px";
+      noBtn.style.top = y + "px";
+    }
+
+    // center on load
+    window.addEventListener("load", centerNoButton);
+    window.addEventListener("resize", centerNoButton);
+  </script>
+</body>
+</html>
